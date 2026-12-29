@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "macros.html" import filter_form, chart, metric with context %}
+{% block title %}Statistics · {{ catalog.name }}{% endblock %}
+{% block content %}
+{% if catalog.manifest %}
+<div class="page-heading"><div><span class="eyebrow">COHORT OVERVIEW</span><h1>{{ catalog.name }}</h1><p>{{ catalog.note }}</p></div>
+<a class="button" href="{{ url_for('export', **filters) }}">Export cohort CSV ↓</a></div>
+{{ filter_form(filters, 'stats') }}
+<div class="metrics">
+{{ metric('Case records', summary.total, 'Current selection') }}
+{{ metric('Local images', summary.imaging_patients, 'Including masks and crops') }}
+{{ metric('Records only', summary.total - summary.imaging_patients, 'No matching local images') }}
+{{ metric('Annotations', summary.annotation_files, 'Not distinct lesions') }}
+</div>
+<div class="charts">
+{{ chart('Modality · By series or volume', summary.modalities, summary.modalities.values()|sum) }}
+{{ chart('Histology · By case', summary.diagnosis, summary.total) }}
+{% if summary.age_mean is not none %}{{ chart('Age distribution (years)', summary.age_bins, summary.total) }}{% endif %}
+</div>
+{% elif dataset == 'CSTL' %}{% include "cstl_stats.html" %}{% elif dataset == 'LNDb' %}{% include "lndb_stats.html" %}{% else %}
+<div class="page-heading"><div><span class="eyebrow">COHORT OVERVIEW</span><h1>Cohort overview</h1><p>Patients, nodules, observations, series and source files are counted separately.</p></div><a class="button" href="{{ url_for('export', **filters) }}">Export cohort CSV ↓</a>{% if dataset == 'LUNA25' %}<a class="button" href="{{ url_for('nodule_export', **filters) }}">Export all selected observations CSV ↓</a>{% endif %}</div>
+{{ filter_form(filters, 'stats') }}
+<div class="metrics">
+{{ metric('Patients', summary.total, 'Charts reflect current filters') }}
+{{ metric('Mean age', summary.age_mean, 'years · Missing ' + summary.missing.age|string + ' cases') }}
+{% if dataset == 'LUNA25' %}
+{{ metric('Distinct nodules', summary.luna25.nodules, 'Distinct NoduleIDs, excluding repeat visits') }}
+{{ metric('Nodule observations', summary.luna25.observations, 'AnnotationIDs including follow-ups') }}
+{% else %}{{ metric('Mean weight', summary.weight_mean, 'kg · Missing ' + summary.missing.weight|string + ' cases') }}{% endif %}
+{{ metric('PET availability', ('%.1f'|format(summary.pet_patients / summary.total * 100 if summary.total else 0)) + '%', summary.pet_patients|string + ' patients with PET') }}
+</div>
+<div class="notice compact">{{ catalog.name }}: {{ summary.total }} records selected; {{ summary.clinical_patients }} have clinical or demographic data, {{ summary.imaging_patients }} have images, and {{ summary.matched_patients }} have both.{% if dataset != 'lung_pet_ct_dx' %} Of these, {{ summary.table_patients }} have official clinical or nodule records. LIDC demographics are not diagnoses.{% endif %} Different IDs are kept separate.</div>
+<div class="charts">
+{{ chart('Nodule labels per patient (not patient pathology)' if dataset == 'LUNA25' else 'Diagnosis / histology (including missing and unknown)', summary.diagnosis, summary.total) }}
+{{ chart('Age at first observation (years)' if dataset == 'LUNA25' else 'Age distribution (years)', summary.age_bins, summary.total) }}
+{{ chart('Sex (M male / F female / O original code)', summary.sex, summary.total) }}
+{% if dataset not in ['LungCT-Diagnosis', 'LUNA25'] %}
+{{ chart('T stage · source code', summary.t_stage, summary.total) }}
+{{ chart('N stage · source code', summary.n_stage, summary.total) }}
+{{ chart('M stage · source code', summary.m_stage, summary.total) }}
+{{ chart('Pathological grade · source codes, trimmed', summary.grade, summary.total) }}
+{{ chart('Smoking history · original codes, 0 / 1 not interpreted', summary.smoking, summary.total) }}
+{% endif %}
+{% if dataset == 'LUNA25' %}
+{{ chart('Nodule labels (one per NoduleID)', summary.luna25.nodule_labels, summary.luna25.nodules) }}
+{{ chart('Observation labels (including follow-ups)', summary.luna25.observation_labels, summary.luna25.observations) }}
+{{ chart('Distinct nodules per patient', summary.nodule_total, summary.total) }}
+{% else %}{{ chart('Missing values (patients)', summary.missing, summary.total) }}{% endif %}
+{% if dataset == 'NSCLC-Radiomics' %}
+{{ chart('Overall stage · source code', summary.overall_stage, summary.total) }}
+{{ chart('Death event · source code', summary.death_event, summary.total) }}
+{% endif %}
+{% if dataset == 'LungCT-Diagnosis' %}
+{{ chart('TNM Pathology · Original stage group', summary.overall_stage, summary.total) }}
+{{ chart('Vital Status · 1=ALIVE / 0=DEAD', summary.vital_status, summary.total) }}
+{% endif %}
+{% if dataset == 'NSCLC-Radiomics-Genomics' %}
+{{ chart('Lobe of origin · Source values', summary.tumor_location, summary.total) }}
+{{ chart('Primary / metastatic · Source values', summary.primary_vs_metastatic, summary.total) }}
+{{ chart('Molecular testing platform · Metadata, not an expression matrix', summary.genomics_platform, summary.total) }}
+{% endif %}
+{% if dataset == 'TCIA_LIDC-IDRI' %}
+{{ chart('Patient diagnosis records (not necessarily confirmed)', summary.diagnosis_truth, summary.total) }}
+{{ chart('Diagnostic method · Source definitions', summary.diagnosis_method, summary.total) }}
+{{ chart('Official nodule count · Total per case', summary.nodule_total, summary.total) }}
+{% endif %}
+</div>
+<div class="two-columns">
+<section class="panel"><h3>Images and annotations</h3><div class="table-wrap"><table>
+  <thead><tr><th>Type</th><th>Patients</th><th>Series</th><th>{{ 'MHA Source files' if dataset == 'LUNA25' else 'DICOM Files' }}</th></tr></thead>
+  <tbody><tr><td>CT</td><td>{{ summary.ct_patients }}</td><td>{{ summary.ct_series }}</td><td>{{ '{:,}'.format(summary.ct_files) }}</td></tr>
+  <tr><td>PET / PT</td><td>{{ summary.pet_patients }}</td><td>{{ summary.pet_series }}</td><td>{{ '{:,}'.format(summary.pet_files) }}</td></tr>
+  <tr><td>{{ 'Nodule CSV observations' if dataset == 'LUNA25' else 'Annotation objects' }}</td><td>{{ summary.annotated_patients }}</td><td>—</td><td>{{ summary.annotation_files }} {{ 'rows (not file count)' if dataset == 'LUNA25' else 'XML / RTSTRUCT / SEG objects' }}</td></tr></tbody>
+</table></div><p class="fineprint">{% if dataset == 'LUNA25' %}{{ summary.ct_files }} MHA volumes contain {{ '{:,}'.format(summary.ct_slices) }} axial slices. Source-file, slice and patient counts differ. {{ summary.luna25.localized }} observation coordinates fall within their referenced CT, and {{ summary.luna25.blocks }} NPY nodule blocks with matching AnnotationIDs are available. PET, boxes and segmentation masks are not available locally.{% else %}CT and PET patient counts may overlap; file counts are not patient counts. The CT modality includes {{ summary.color_ct_series }} RGB secondary-capture series, which are not HU tomograms. SEG is not counted as CT or PET slices. XML versions and records from multiple readers are not distinct lesions.{% endif %}</p>
+<h3>Series by modality</h3><dl class="clinical">{% for modality, count in summary.modalities.items() %}<div><dt>{{ modality }}</dt><dd>{{ count }}</dd></div>{% endfor %}</dl>
+{% if dataset == 'NSCLC-Radiomics' %}<h3>Survival time (source units, not inferred)</h3><p>Valid records {{ summary.survival.n }} · Median {{ summary.survival.median|value }} · Range {{ summary.survival.min|value }} – {{ summary.survival.max|value }}</p><p class="fineprint">Source values are summarized only; no survival curve is calculated without a clear time definition. Death-event codes are summarized separately.</p>{% endif %}
+{% if dataset == 'LungCT-Diagnosis' %}<h3>Follow-up survival (months)</h3><p>Valid records {{ summary.survival.n }} · Median {{ summary.survival.median|value }} · Range {{ summary.survival.min|value }} – {{ summary.survival.max|value }} months</p><p class="fineprint">These descriptive times combine living and deceased cases and are not a median overall-survival estimate; no Kaplan–Meier curve is drawn. {{ summary.representative_patients }} selected cases have a representative tumor-slice reference, not a segmentation annotation.</p>{% endif %}
+{% if dataset == 'NSCLC-Radiomics-Genomics' %}<h3>Maximum tumor diameter (units unspecified)</h3><p>Valid records {{ summary.tumor_diameter.n }} · Median {{ summary.tumor_diameter.median|value }} · Range {{ summary.tumor_diameter.min|value }} – {{ summary.tumor_diameter.max|value }}</p><p class="fineprint">Units are not inferred as cm or mm, and stage is not derived from diameter. Platform and CEL filenames are sample metadata, not loaded expression files.</p>{% endif %}
+</section>
+<section class="panel"><h3>{{ 'Nodule labels (not diagnoses)× Sex' if dataset == 'LUNA25' else 'Diagnosis × Sex' }}</h3><div class="table-wrap"><table><thead><tr><th>{{ 'Nodule labels' if dataset == 'LUNA25' else 'Diagnosis' }}</th><th>Male M</th><th>Female F</th><th>O original</th><th>Not provided</th></tr></thead><tbody>
+{% for label, counts in summary.by_diagnosis_sex.items() %}<tr><td>{{ label }}</td><td>{{ counts.M }}</td><td>{{ counts.F }}</td><td>{{ counts.O }}</td><td>{{ counts[none] }}</td></tr>{% endfor %}
+</tbody></table></div><p class="fineprint">Statistics describe local research cohorts, not population prevalence. Class imbalance should be considered when splitting data and choosing model weights.</p></section>
+</div>
+<section class="panel provenance"><h3>Sources and data quality</h3>
+<p>{{ catalog.note }} <a href="{{ catalog.source }}" target="_blank" rel="noreferrer">{{ 'Zenodo' if dataset == 'LUNA25' else 'TCIA' }} {{ catalog.name }} Official documentation ↗</a></p>
+{% if dataset == 'lung_pet_ct_dx' %}
+<p>Diagnostic labels from <a href="{{ catalog.source }}" target="_blank" rel="noreferrer">TCIA Lung-PET-CT-Dx Official documentation</a>: A adenocarcinoma, B small cell carcinoma, E large cell carcinoma, G squamous cell carcinoma. The clinical source is <code>statistics-clinical-20201221.xlsx</code>. Images are read directly from original DICOM, without relying on a CT-only HDF5 conversion.</p>
+<p>There are {{ catalog.orphan_annotation_ids|length }} annotation directories with no matching clinical or image case{% if catalog.orphan_annotation_ids %} ({{ catalog.orphan_annotation_ids|join(', ') }}){% endif %}; these are excluded from cohort counts. This cohort also has {{ summary.invalid_annotation_files }} invalid XML files, which are flagged and not drawn as tumor boxes. Treatment outcomes, survival, model predictions and complete diagnostic reports are unavailable and are not fabricated. Unusual M-stage values are retained without correction.</p>
+<p>Missing fields include sex, age, weight, T/N/M stage, pathological grade and smoking-history code. Only surrounding whitespace is removed; values such as G2-3 and G2-G3 are not merged.</p>
+{% elif dataset == 'NSCLC-Radiomics' %}
+<p>Clinical source: NSCLC-Radiomics-Lung1.clinical-version3-Oct-2019.csv. All source fields are available on the case page; NA is treated as missing. Unusual TNM codes are retained. CT, RTSTRUCT and SEG follow the original DICOM organization; ROIs include normal organs and are not all tumors.</p>
+{% elif dataset == 'NSCLC-Radiomics-Genomics' %}
+<p>Source: sample.name in Lung3.metadata.xls is matched exactly to DICOM PatientID. LUNG3 and LUNG1 are separate cohorts and are never merged by ID suffix. The case page retains all worksheet fields and the original download manifest; histology names and mixed types are not merged. pT/pN/pM, PT2/PN2 and X/x are retained as recorded. Overall stage is not inferred and unknown codes are not replaced with 0.</p>
+<p>Clinical sex takes precedence, and the original DICOM value is shown separately. Disagreements appear on the case page, including LUNG3-22. Only CT DICOM ages with a unit of years are converted; missing values are not imputed. The 37 source grade values recorded as Not Available are counted as missing in summaries, while the original text is retained. The maximum-diameter column has no stated unit, so cm or mm is not inferred.</p>
+<p>Molecule tested, label, platform and CEL.file are sample metadata. The adapter does not read CEL files or expression matrices, treat filename references as downloaded files, or generate mutation status. Only CT and metadata are available locally. PET, RTSTRUCT/SEG, lesion boxes or contours, and survival outcomes are unavailable; NSCLC-Radiomics segmentation and survival fields are not applied.</p>
+{% for filename in catalog.documents %}<p><a href="{{ url_for('source_document', file_index=loop.index0) }}">Download source: {{ filename }}</a></p>{% endfor %}
+{% elif dataset == 'LungCT-Diagnosis' %}
+<p>Clinical data comes from Table D of the DOCX (case-level records); the separate cohort summary in Table A is not treated as individual data. Patient_### maps to image ID R_### with the same three digits. Original IDs and fields are retained; R_260 has no matching local image and remains a clinical-only record.</p>
+<p>The imaging cohort's adenocarcinoma label comes from <a href="https://doi.org/10.1371/journal.pone.0118261" target="_blank" rel="noreferrer">Grove et al. (2015), Cohort 1 description ↗</a>; it is not a local case-level pathology report. TNM Pathology is retained as a stage group. The paper permits clinical stage when pathology stage is missing, but its source cannot be determined per case. Vital Status codes are retained (1 alive, 0 dead) and are not mapped to other datasets' event codes. DICOM PatientSex=O is not interpreted as a demographic sex value.</p>
+<p>Representative-Tumor-Slices.xlsx links representative tumor slices by full SOP UID. Instance Number and patient coordinates are for verification, not inferred matching. Local boxes, contours, segmentation masks and PET are unavailable. Convexity and Entropy Ratio are source features, not model predictions.</p>
+{% for filename in catalog.documents %}<p><a href="{{ url_for('source_document', file_index=loop.index0) }}">Download source: {{ filename }}</a></p>{% endfor %}
+{% elif dataset == 'LUNA25' %}
+<p>Source: LUNA25_Public_Training_Development_Data.csv and full CT MHA volumes named by exact SeriesInstanceUID. Labels 0=benign and 1=malignant apply to nodules, not adenocarcinoma/squamous subtypes or patient-level pathology. NoduleIDs are deduplicated across scans; each AnnotationID observation is retained. Follow-up observations are not counted as separate patients.</p>
+<p>Patient age is taken from Age_at_StudyDate on the earliest CSV StudyDate. Dates are shown as recorded and are not reconstructed. Per-observation age, sex, physical coordinates and labels are retained in the original case rows. Patient TNM, treatment, PET and segmentation fields are not provided or fabricated. Coordinates are converted to continuous voxel indices using MHA origin, direction and spacing; the nearest z slice is displayed. A projected point is not a nodule contour or volume.</p>
+<p>Nodule crops are matched to NPY files by exact AnnotationID and can be downloaded with metadata. The main viewer displays full MHA volumes, not crops, and does not execute possible pickle objects in metadata NPY files. <a href="https://zenodo.org/records/14223624" target="_blank" rel="noreferrer">Full CT and nodule-block source ↗</a></p>
+{% for filename in catalog.documents %}<p><a href="{{ url_for('source_document', file_index=loop.index0) }}">Download source: {{ filename }}</a></p>{% endfor %}
+{% else %}
+<p>Sources: tcia-diagnosis-data-2012-04-20.xls, lidc-idri-nodule-counts-6-23-2015.xlsx, LIDC-XML-only.zip and CT/DX/CR DICOM. The diagnosis table retains patient-level and Nodule 1–5 fields and code definitions. XML files are matched by Series UID/SOP UID, with versions retained; archive paths are not used to infer patients.</p>
+<p>Malignancy scores of 1–5 are not benign/malignant ground truth. No patient diagnosis-table entry does not imply benign disease, and unknown code 0 is not a diagnosis. Official nodule counts are not the sum of reader annotations. Only DICOM ages in years are converted; other units remain as recorded.</p>
+{% endif %}
+{% for warning in catalog.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

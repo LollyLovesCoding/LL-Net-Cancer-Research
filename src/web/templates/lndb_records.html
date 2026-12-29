@@ -1,0 +1,16 @@
+<h3>LNDb Reader records / Test candidates</h3>
+{% for r in patient.lndb_findings %}
+<details><summary>{{ r.label }} · {{ 'Slice ' ~ (r.slice_index + 1) if r.localization_valid else 'Not localized locally' }}</summary>
+  <dl class="clinical raw-fields">
+    <div><dt>kind</dt><dd>{{ r.kind }}</dd></div>
+    <div><dt>Physical XYZ / mm</dt><dd>{{ r.physical_point }}</dd></div>
+    <div><dt>Continuous voxel XYZ</dt><dd>{{ r.continuous_index|value }}</dd></div>
+    <div><dt>z index (0-based)</dt><dd>{{ r.slice_index|value }}</dd></div>
+    {% for key, val in r.raw.items() %}<div><dt>{{ key }}</dt><dd>{{ val|value }}</dd></div>{% endfor %}
+    {% for key, val in r.characteristics.items() %}<div><dt>Reader characteristic · {{ key }}</dt><dd>{{ val|value }}</dd></div>{% endfor %}
+  </dl>
+  {% if r.localization_valid %}<p><a href="{{ url_for('case', pid=patient.id, observation=r.group, **filters) }}">Locate this finding and show its mark or mask →</a></p>{% endif %}
+</details>
+{% endfor %}
+<h3>Original reader segmentation files</h3>
+{% for mask in patient.lndb_masks %}<p>Reader {{ mask.reader }} · {{ 'Geometry matches CT' if mask.geometry_matches_ct else 'No local CT, missing RAW, or geometry mismatch; not overlaid' }} · <a href="{{ url_for('lndb_mask', pid=patient.id, mask_index=loop.index0, kind='header') }}">MHD header</a>{% if mask.raw_file %} · <a href="{{ url_for('lndb_mask', pid=patient.id, mask_index=loop.index0, kind='raw') }}">RAW labels</a>{% else %} · No paired RAW file is available{% endif %}</p>{% endfor %}

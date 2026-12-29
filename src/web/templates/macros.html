@@ -1,0 +1,38 @@
+{% macro filter_form(filters, endpoint) %}
+<form class="filterbar" action="{{ url_for(endpoint) }}" method="get">
+  <input type="hidden" name="dataset" value="{{ dataset }}">
+  <label class="search">Case ID<input name="q" value="{{ filters.q }}" placeholder="Search case IDs"></label>
+  {% if dataset == 'CSTL' %}
+  <label>Task<select name="view"><option value="">All tasks</option>{% for code, name in [('classification','Six-class images'),('detection_2d','2D detection'),('1.25mm','1.25mm 3D CT'),('5mm','5mm 3D CT')] %}<option value="{{ code }}" {{ 'selected' if filters.view == code }}>{{ name }}</option>{% endfor %}</select></label>
+  <label>Image label<select name="class_code"><option value="">All labels</option>{% for code, name in cstl_classes.items() %}<option value="{{ code }}" {{ 'selected' if filters.class_code == code }}>{{ code }} · {{ name }}</option>{% endfor %}</select></label>
+  {% elif dataset == 'LNDb' %}
+  <label>Official split<select name="split"><option value="">All</option><option value="train" {{ 'selected' if filters.split == 'train' }}>train</option><option value="test" {{ 'selected' if filters.split == 'test' }}>test(unlabeled points)</option></select></label>
+  <label>Complete local CT<select name="local"><option value="">All records</option><option value="yes" {{ 'selected' if filters.local == 'yes' }}>With local CT</option><option value="no" {{ 'selected' if filters.local == 'no' }}>No local CT</option></select></label>
+  {% else %}
+  {% if catalog.manifest %}<label>Local images<select name="local"><option value="">All records</option><option value="yes" {{ 'selected' if filters.local == 'yes' }}>With local images</option><option value="no" {{ 'selected' if filters.local == 'no' }}>Records only</option></select></label>{% endif %}
+  <label>{{ 'Nodule labels (not diagnoses)' if dataset == 'LUNA25' else 'Pathology' }}<select name="diagnosis"><option value="">All</option>{% for code, d in diagnoses.items() %}<option value="{{ code }}" {{ 'selected' if filters.diagnosis == code }}>{{ d.name }}</option>{% endfor %}</select></label>
+  <label>Sex<select name="sex"><option value="">All</option><option value="M" {{ 'selected' if filters.sex == 'M' }}>Male M</option><option value="F" {{ 'selected' if filters.sex == 'F' }}>Female F</option><option value="O" {{ 'selected' if filters.sex == 'O' }}>O(source code)</option></select></label>
+  <label>PET availability<select name="pet"><option value="">All cases</option><option value="yes" {{ 'selected' if filters.pet == 'yes' }}>With PET</option><option value="no" {{ 'selected' if filters.pet == 'no' }}>No PET</option></select></label>
+  {% endif %}
+  <label>Annotations<select name="annotation"><option value="">All</option><option value="yes" {{ 'selected' if filters.annotation == 'yes' }}>Annotated</option><option value="no" {{ 'selected' if filters.annotation == 'no' }}>Unannotated</option></select></label>
+  {% if dataset not in ['LUNA25', 'LNDb', 'CSTL'] %}<label>{{ 'Cohort diagnosis' if dataset == 'LungCT-Diagnosis' else 'Diagnostic label' }}<select name="truth"><option value="">All</option><option value="yes" {{ 'selected' if filters.truth == 'yes' }}>Labeled</option><option value="no" {{ 'selected' if filters.truth == 'no' }}>Missing / unknown</option></select></label>{% endif %}
+  <button class="primary" type="submit">Filter</button>
+  <a class="button subtle" href="{{ url_for(endpoint) }}">Reset</a>
+</form>
+{% endmacro %}
+
+{% macro chart(title, data, total) %}
+<section class="panel chart">
+  <h3>{{ title }}</h3>
+  {% for label, count in data.items() %}
+  <div class="bar-row">
+    <div class="bar-label"><span>{{ label }}</span><span>{{ count }} <small>({{ '%.1f'|format(count / total * 100 if total else 0) }}%)</small></span></div>
+    <div class="bar-track"><div class="bar-fill color-{{ loop.index0 % 4 }}" style="width: {{ count / total * 100 if total else 0 }}%"></div></div>
+  </div>
+  {% endfor %}
+</section>
+{% endmacro %}
+
+{% macro metric(label, number, note) %}
+<div class="metric"><span>{{ label }}</span><strong>{{ number|value }}</strong><small>{{ note }}</small></div>
+{% endmacro %}

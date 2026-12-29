@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import metric with context %}
+{% block title %}Medical imaging datasets · Local workbench{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">COLLECTIONS</span><h1>{{ catalogs|length }} cohorts, one workbench.</h1><p>Case IDs, diagnoses and annotations are kept separate. Patients are not merged across datasets, and labels may have different definitions.</p></div></div>
+<div class="collection-grid">
+{% for key, item in catalogs.items() %}{% set s = summaries[key] %}
+<section class="panel collection-card"><span class="eyebrow">LOCAL DATASET</span><h2>{{ item.name }}</h2>
+{% if item.manifest %}
+<div class="metrics">{{ metric('Case records', s.total, 'By cohort ID') }}{{ metric('Cases with images', s.imaging_patients, s.modalities.keys()|join(' / ') or 'Records only') }}</div>
+{% else %}
+<div class="metrics">{{ metric('Case records', s.total, 'Scan IDs, not necessarily unique patients' if key == 'LNDb' else 'Clinical and imaging IDs combined') }}{{ metric('Local CT cases' if key == 'LNDb' else 'Patients with CT', s.ct_patients, s.ct_series|string + ' CT series') }}</div>
+{% endif %}
+<p>{{ item.note }}</p><dl class="clinical"><div><dt>Cases with annotations</dt><dd>{{ s.annotated_patients }}</dd></div><div><dt>Cases with images</dt><dd>{{ s.imaging_patients }}</dd></div>{% if key == 'LungCT-Diagnosis' %}<div><dt>Cases with representative slices (not ROIs)</dt><dd>{{ s.representative_patients }}</dd></div>{% endif %}</dl>
+{% if key == 'LUNA25' %}<p>Distinct nodules {{ s.luna25.nodules }} nodules · Follow-up observations {{ s.luna25.observations }} rows · {{ s.ct_files }} complete MHA CT volumes.</p>{% endif %}
+{% if key == 'LNDb' %}<p>{{ s.ct_series }} local MHD/RAW CTs · {{ s.lndb.merged_nodules }} merged training nodule labels · {{ s.lndb.reader_observations }} reader annotations · {{ s.lndb.candidates }} unlabeled test points.</p>{% endif %}
+{% if key == 'CSTL' %}<p>{{ s.cstl.classification_images }} six-class images · {{ s.cstl.detection_images }} 2D images including augmentations · {{ s.ct_series }} 3D CTs.<strong>Task views of one release, not independent cohorts. The original split risks data leakage.</strong></p>{% endif %}
+<a class="button primary" href="{{ url_for('index', dataset=key) }}">Browse cases →</a>
+</section>{% endfor %}
+</div>
+<div class="notice">Data stays local. Missing diagnoses do not imply benign disease, and missing annotations do not rule out lesions. Segmentations, reader scores and final diagnoses are different labels.</div>
+{% endblock %}

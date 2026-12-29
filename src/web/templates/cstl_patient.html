@@ -1,0 +1,9 @@
+<h3>CSTL Case and task views</h3>
+<dl class="clinical">
+<div><dt>Source case ID</dt><dd>{{ clinical.source_patient_id }}</dd></div>
+<div><dt>Complete CT volumes</dt><dd>{{ patient.series|length }}</dd></div>
+<div><dt>Classification images</dt><dd>{{ clinical.classification_images }}</dd></div>
+<div><dt>2D detection images(including augmentations)</dt><dd>{{ clinical.detection_images }}</dd></div>
+<div><dt>3D CSV row count</dt><dd>{{ patient.cstl_points|length }}</dd></div>
+<div><dt>Archived lung masks</dt><dd>{{ patient.cstl_masks|length }}</dd></div>
+</dl>

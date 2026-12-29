@@ -1,0 +1,30 @@
+<div class="page-heading"><div><span class="eyebrow">LNDb OVERVIEW</span><h1>LNDb: Images, readings and reports</h1><p>Cases are scans. Reader annotations, merged findings and test candidates have different denominators.</p></div><a class="button" href="{{ url_for('export', **filters) }}">Export cases CSV ↓</a><a class="button" href="{{ url_for('nodule_export', **filters) }}">Export findings / candidates CSV ↓</a><a class="button" href="{{ url_for('reader_characteristics', **filters) }}">Export feature table CSV ↓</a></div>
+{{ filter_form(filters, 'stats') }}
+<div class="metrics">
+{{ metric('CT Case records', summary.total, 'Official train/test lists and source tables') }}
+{{ metric('Complete local CT', summary.ct_series, 'One MHD and RAW pair per volume') }}
+{{ metric('Merged nodule labels', summary.lndb.merged_nodules, 'Training Nodule=1, not malignancy') }}
+{{ metric('Reader labels', summary.lndb.reader_observations, 'Includes non-nodules and all readers') }}
+{{ metric('Test candidates', summary.lndb.candidates, 'Unlabeled, not counted as nodules') }}
+{{ metric('Reader mask sets', summary.lndb.masks, summary.lndb.matched_masks|string + ' sets match local CT geometry') }}
+</div>
+<div class="notice">{{ catalog.note }} Selected {{ summary.total }} CT records; {{ summary.ct_patients }} have local CT. Missing images do not rule out lesions; patient-level pathology is unavailable.</div>
+<div class="charts">
+{{ chart('Official CT split', summary.lndb.splits, summary.total) }}
+{{ chart('Local image availability', summary.lndb.availability, summary.total) }}
+{{ chart('Merged findings (train, not malignancy labels)', summary.lndb.merged_labels, summary.lndb.merged_findings) }}
+{{ chart('Reader findings including repeated reads', summary.lndb.reader_labels, summary.lndb.reader_observations) }}
+{{ chart('AgrLevel (reader agreement; 0 can mean non-nodule)', summary.lndb.agreement, summary.lndb.merged_findings) }}
+{{ chart('malignancy scores (not linked to masks or pathology)', summary.lndb.malignancy, summary.lndb.characteristic_rows) }}
+{{ chart('Fleischner codes (not cancer stages)', summary.lndb.fleischner, summary.lndb.fleischner.values()|sum) }}
+</div>
+<section class="panel provenance">
+<h3>Sources, geometry and label definitions</h3>
+<p>{{ summary.ct_series }} local MHD/RAW CT volumes contain {{ '{:,}'.format(summary.ct_slices) }} axial slices and {{ summary.ct_files }} source CT files. Masks are not CT scans or additional cases. {{ summary.lndb.localized }} reader or candidate coordinates fall within referenced local CT.</p>
+<p>In trainNodules.csv, each FindingID corresponds to the label for the mask with the same RadID. chars_trainNodules.csv uses a different RadID convention; matching row counts do not justify matching by row order or value. Its feature table is shown and exported by LNDbID, and its chart does not claim association with a specific mask. trainNodules_gt.csv is preserved without reclustering; allNods.csv and report.csv are shown separately, and derived or averaged report fields are not presented as pathology.</p>
+<p>testNodules.csv contains coordinates only. No benign/malignant labels are inferred from these points, sample submission predictions, Fleischner codes or malignancy scores. Age, sex, histology, TNM and PET are not provided in these local tables.</p>
+<p>Physical coordinates use the origin, full direction matrix and voxel spacing; slices use a zero-based z index. CT retains its stored orientation and HU values. MHD/RAW data is uncompressed, and only requested 2D slices are read. Segmentations show original label boundaries only when geometry matches; no registration is guessed or resampled.</p>
+<p><a href="{{ catalog.source }}" target="_blank" rel="noreferrer">LNDb on Zenodo ↗</a>. Label definitions follow help.txt, scripts/getNoduleCubes.py and other documentation in the download. Colors distinguish readers; they do not indicate normal organs or malignancy.</p>
+{% for warning in catalog.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+{% for filename in catalog.documents %}<p><a href="{{ url_for('source_document', file_index=loop.index0) }}">Download source: {{ filename }}</a></p>{% endfor %}
+</section>

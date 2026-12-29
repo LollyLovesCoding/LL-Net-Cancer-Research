@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.id }} · CT / PET Cases{% endblock %}
+{% block content %}
+<div class="case-page" id="case-page">
+<div class="case-heading">
+  <a class="breadcrumb" href="{{ url_for('index', **filters) }}">← Back to results</a>
+  <h1>{{ patient.id }} <span class="tag">{{ catalog.name }}</span></h1>
+  <div class="case-navigation">
+    {% if previous %}<a class="button" href="{{ url_for('case', pid=previous, **filters) }}">← Previous case</a>{% else %}<span class="button disabled">← Previous case</span>{% endif %}
+    <span>{{ position }} / {{ total }}</span>
+    {% if next_patient %}<a class="button" href="{{ url_for('case', pid=next_patient, **filters) }}">Next case →</a>{% else %}<span class="button disabled">Next case →</span>{% endif %}
+  </div>
+</div>
+<div class="case-layout">
+  <aside class="patient-panel">
+    <section class="panel">
+      {% if dataset == 'CSTL' %}{% include "cstl_patient.html" %}{% elif dataset == 'LNDb' %}{% include "lndb_patient.html" %}{% else %}
+      <h3>Patient details</h3>
+      {% if not patient.clinical %}<p class="notice">No matching clinical record.</p>{% endif %}
+      <dl class="clinical">
+        <div><dt>Case ID</dt><dd>{{ patient.id }}</dd></div>
+        <div><dt>Sex</dt><dd>{{ {'M':'Male / M','F':'Female / F', 'O':'O (DICOM source value)'}.get(clinical.get('sex'), 'Not provided') }}</dd></div>
+        <div><dt>{{ 'Age at first observation' if dataset == 'LUNA25' else 'Age' }}</dt><dd>{{ clinical.get('age')|value }}{% if clinical.get('age') is not none %} years{% endif %}</dd></div>
+        {% if dataset == 'LUNA25' %}
+        <div><dt>First observation date (source value)</dt><dd>{{ clinical.baseline_study_date }}</dd></div>
+        <div><dt>Distinct nodules</dt><dd>{{ clinical.nodule_total }}</dd></div>
+        <div><dt>Benign / Malignant nodules</dt><dd>{{ clinical.benign_nodules }} / {{ clinical.malignant_nodules }}</dd></div>
+        <div><dt>Nodule / follow-up observations</dt><dd>{{ clinical.observation_count }}</dd></div>
+        {% else %}
+        <div><dt>Weight</dt><dd>{{ clinical.get('weight')|value }}{% if clinical.get('weight') is not none %} kg{% endif %}</dd></div>
+        <div><dt>Pathological grade</dt><dd>{{ clinical.get('grade')|value }}</dd></div>
+        <div><dt>Smoking history code</dt><dd>{{ clinical.get('smoking')|value }}</dd></div>
+        {% endif %}
+      </dl>
+      {% if dataset != 'LUNA25' %}
+      <h3>TNM source stage</h3>
+      <div class="tnm">{% for key, letter in [('t_stage','T'),('n_stage','N'),('m_stage','M')] %}<div><small>{{ letter }}</small><strong>{{ clinical.get(key)|value }}</strong></div>{% endfor %}</div>
+      {% endif %}
+      {% if dataset == 'NSCLC-Radiomics' %}<dl class="clinical">
+        <div><dt>Overall stage (source)</dt><dd>{{ clinical.get('overall_stage')|value }}</dd></div>
+        <div><dt>Survival time (source value)</dt><dd>{{ clinical.get('survival_time')|value }}</dd></div>
+        <div><dt>Death event code (source value)</dt><dd>{{ clinical.get('death_event')|value }}</dd></div>
+      </dl>{% endif %}
+      {% if dataset == 'NSCLC-Radiomics-Genomics' %}<h3>Tumor and molecular sample metadata</h3><dl class="clinical">
+        <div><dt>Sample ID</dt><dd>{{ clinical.get('source_patient_id')|value }}</dd></div>
+        <div><dt>Lobe (source value)</dt><dd>{{ clinical.get('tumor_location')|value }}</dd></div>
+        <div><dt>Maximum diameter (unit unspecified)</dt><dd>{{ clinical.get('tumor_max_diameter')|value }}</dd></div>
+        <div><dt>Primary / metastatic (source value)</dt><dd>{{ clinical.get('primary_vs_metastatic')|value }}</dd></div>
+        <div><dt>Sample title</dt><dd>{{ clinical.get('sample_title')|value }}</dd></div>
+        <div><dt>Organism</dt><dd>{{ clinical.get('organism')|value }}</dd></div>
+        <div><dt>Molecule tested</dt><dd>{{ clinical.get('molecule_tested')|value }}</dd></div>
+        <div><dt>Labeling</dt><dd>{{ clinical.get('labeling')|value }}</dd></div>
+        <div><dt>Platform</dt><dd>{{ clinical.get('genomics_platform')|value }}</dd></div>
+        <div><dt>CEL file reference</dt><dd>{{ clinical.get('cel_file')|value }}</dd></div>
+      </dl>{% endif %}
+      {% if dataset == 'LungCT-Diagnosis' %}<h3>Stage, follow-up and imaging features</h3><dl class="clinical">
+        <div><dt>Clinical record ID</dt><dd>{{ clinical.get('source_patient_id')|value }}</dd></div>
+        <div><dt>TNM Pathology (group)</dt><dd>{{ clinical.get('overall_stage')|value }}</dd></div>
+        <div><dt>Follow-up survival (months)</dt><dd>{{ clinical.get('survival_time')|value }}</dd></div>
+        <div><dt>Vital Status (source value)</dt><dd>{{ clinical.get('vital_status')|value }}</dd></div>
+        <div><dt>Convexity score</dt><dd>{{ clinical.get('convexity_score')|value }}</dd></div>
+        <div><dt>Entropy Ratio score</dt><dd>{{ clinical.get('entropy_ratio_score')|value }}</dd></div>
+      </dl>{% endif %}
+      {% if dataset == 'TCIA_LIDC-IDRI' %}<h3>Official nodule counts</h3><dl class="clinical">
+      {% for key, label in [('nodule_total','Total nodules'),('nodules_ge3','≥3mm'),('nodules_lt3','<3mm')] %}<div><dt>{{ label }}</dt><dd>{{ clinical.get(key)|value }}</dd></div>{% endfor %}
+      </dl>{% endif %}
+      {% endif %}
+    </section>
+    <section class="panel"><h3>Data availability</h3><dl class="clinical">
+      <div><dt>CT series</dt><dd>{{ groups.CT|length }}</dd></div>
+      <div><dt>PET series</dt><dd>{{ groups.PT|length }}</dd></div>
+      <div><dt>{{ '2D boxes / 3D annotation rows' if dataset == 'CSTL' else ('Reader observations' if dataset == 'LNDb' else ('CSV observations' if dataset == 'LUNA25' else 'Annotation files')) }}</dt><dd>{{ patient.annotation_files }}</dd></div>
+      {% if dataset == 'LungCT-Diagnosis' %}<div><dt>Representative slices (not ROIs)</dt><dd>{{ patient.representative_slices|length }}</dd></div>{% endif %}
+    </dl>
+    <a href="{{ url_for('patient_record', pid=patient.id) }}" target="_blank" rel="noreferrer">Full case record JSON ↗</a></section>
+  </aside>
+  <div class="imaging-area">
+    {% if not modalities %}<div class="notice">No matching local images. Expand the source records below.</div>{% endif %}
+    {% for warning in patient.data_warnings %}<div class="notice compact">{{ warning }}</div>{% endfor %}
+    {% if patient.missing_series %}<details class="panel"><summary>Series missing locally</summary>{% for s in patient.missing_series %}<p>{{ s.modality }} · {{ s.uid }}</p>{% endfor %}</details>{% endif %}
+    <div class="viewers">
+      {% for modality in modalities if modality != 'PT' %}{% include "viewer.html" %}{% endfor %}
+      <section class="panel companion-panel" {% if groups.get('PT') %}data-tabs{% endif %}>
+        {% if groups.get('PT') %}
+        <div class="viewer-tabs" role="tablist" aria-label="Case tools">
+          <button id="caliper-tab" type="button" role="tab" aria-selected="true" aria-controls="caliper-panel" tabindex="0">Digital Caliper</button>
+          <button id="pet-tab" type="button" role="tab" aria-selected="false" aria-controls="pet-panel" tabindex="-1">PET</button>
+        </div>
+        {% endif %}
+        <section id="caliper-panel" class="caliper-panel" {% if groups.get('PT') %}role="tabpanel" aria-labelledby="caliper-tab" tabindex="0"{% endif %} {% if dataset == 'LUNA25' and patient.id == '106364' %}data-digital-caliper data-results-url="{{ url_for('digital_caliper_result', pid=patient.id) }}" data-frame-url-template="{{ url_for('digital_caliper_image', pid=patient.id, frame='001') }}" data-frame-count="16"{% endif %}>
+          <div class="viewer-title">
+            <h2 class="caliper-heading">
+              
+              <span class="caliper-copy-en">Digital Caliper &amp; Risk Prediction</span>
+            </h2>
+            {% if dataset == 'LUNA25' and patient.id == '106364' %}
+            <div class="caliper-analysis-launch" data-analysis-launch>
+              <button class="primary caliper-analysis-button tag" type="button" data-analysis-button aria-controls="caliper-results" aria-expanded="false">
+                
+                <span class="caliper-copy-en" data-analysis-label>Analysis</span>
+                
+                <span class="caliper-copy-en" data-analysis-running hidden>Analyzing…</span>
+                
+                <span class="caliper-copy-en" data-analysis-replay hidden>Replay Analysis</span>
+                <span class="caliper-spinner" data-analysis-spinner aria-hidden="true" hidden></span>
+              </button>
+            </div>
+            {% endif %}
+          </div>
+          {% if dataset == 'LUNA25' and patient.id == '106364' %}
+            <div id="caliper-results" class="caliper-results" data-analysis-content hidden>
+            <div class="caliper-section-label">
+              
+              <span class="caliper-copy-en">Nodule 3D</span>
+            </div>
+            <figure class="caliper-image-frame">
+              <img class="caliper-image" alt="3D visualization of nodule 106364" hidden>
+              <div class="caliper-frame-loading" data-frame-loading role="status" hidden>
+                <span class="caliper-spinner" aria-hidden="true"></span>
+                
+                <span class="caliper-copy-en">Preparing 3D frames…</span>
+              </div>
+            </figure>
+            <p class="caliper-image-error" data-caliper-image-error hidden>
+              
+              <span class="caliper-copy-en">Could not load the 3D image.</span>
+            </p>
+            <div class="caliper-section-label caliper-algorithm-label">
+              
+              <span class="caliper-copy-en">Nodule 3D Algorithms</span>
+            </div>
+            <p class="caliper-status" data-caliper-status role="status" aria-live="polite" hidden>
+              <span data-caliper-error hidden>
+                
+                <span class="caliper-copy-en">Could not load the result CSV.</span>
+              </span>
+            </p>
+            <div class="caliper-data" data-caliper-data hidden>
+              <div class="caliper-table-wrap">
+                <table class="caliper-metrics">
+                  <tbody>
+                    <tr>
+                      <th scope="row">
+                        
+                        <span class="caliper-copy-en">Volume ruler</span>
+                      </th>
+                      <td class="caliper-value">
+                        <span class="caliper-spinner" data-value-loader="c1" role="status" aria-label="Loading" hidden></span>
+                        <span data-measure="c1" hidden></span><span data-value-unit="c1" hidden> mm</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">
+                        
+                        <span class="caliper-copy-en">Radial ruler</span>
+                      </th>
+                      <td class="caliper-value">
+                        <span class="caliper-spinner" data-value-loader="c2" role="status" aria-label="Loading" hidden></span>
+                        <span data-measure="c2" hidden></span><span data-value-unit="c2" hidden> mm</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">
+                        
+                        <span class="caliper-copy-en">Maximum 3D diameter</span>
+                      </th>
+                      <td class="caliper-value">
+                        <span class="caliper-spinner" data-value-loader="c3" role="status" aria-label="Loading" hidden></span>
+                        <span data-measure="c3" hidden></span><span data-value-unit="c3" hidden> mm</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">
+                        
+                        <span class="caliper-copy-en">Square root of maximum area</span>
+                      </th>
+                      <td class="caliper-value">
+                        <span class="caliper-spinner" data-value-loader="c4" role="status" aria-label="Loading" hidden></span>
+                        <span data-measure="c4" hidden></span><span data-value-unit="c4" hidden> mm</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">
+                        
+                        <span class="caliper-copy-en">Maximum axial diameter</span>
+                      </th>
+                      <td class="caliper-value">
+                        <span class="caliper-spinner" data-value-loader="c5" role="status" aria-label="Loading" hidden></span>
+                        <span data-measure="c5" hidden></span><span data-value-unit="c5" hidden> mm</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="caliper-summary">
+                <p class="caliper-summary-row">
+                  <strong>
+                    
+                    <span class="caliper-copy-en">NN-based Digital Caliper:</span>
+                  </strong>
+                  <span class="caliper-nn-value">
+                    <span class="caliper-spinner" data-value-loader="nn" role="status" aria-label="Loading" hidden></span>
+                    <span data-measure="nn" hidden></span><span data-value-unit="nn" hidden> mm</span>
+                  </span>
+                </p>
+                <p class="caliper-summary-row">
+                  <strong>
+                    
+                    <span class="caliper-copy-en">Nodule Risk Prediction:</span>
+                  </strong>
+                  <span class="caliper-risk" data-caliper-result hidden></span>
+                  <span class="caliper-spinner" data-value-loader="result" role="status" aria-label="Loading" hidden></span>
+                </p>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <p class="caliper-empty">
+            
+            <span class="caliper-copy-en">No digital caliper result is available for this case yet.</span>
+          </p>
+          {% endif %}
+        </section>
+        {% if groups.get('PT') %}
+        <section id="pet-panel" class="pet-tab-panel" role="tabpanel" aria-labelledby="pet-tab" tabindex="0" hidden>
+          {% set modality = 'PT' %}{% include "viewer.html" %}
+        </section>
+        {% endif %}
+      </section>
+    </div>
+    <section class="panel case-records"><h2>Source records and annotations</h2>
+      {% if dataset == 'CSTL' %}{% include "cstl_records.html" %}{% endif %}
+      {% if dataset == 'LNDb' %}{% include "lndb_records.html" %}{% endif %}
+      {% if dataset == 'LUNA25' %}<h3>Nodules and follow-up observations · {{ patient.luna25_observations|length }} rows</h3>
+      {% for r in patient.luna25_observations %}<details><summary>{{ r.AnnotationID }} · label={{ r.label }} ({{ 'benign' if r.label == 0 else 'malignant' }}) · {{ 'Slice ' ~ (r.slice_index + 1) if r.localization_valid else 'Not localized' }}</summary>
+        <dl class="clinical raw-fields">
+          {% for key in ['NoduleID','LesionID','SeriesInstanceUID','StudyDate','Age_at_StudyDate','Gender','physical_point','continuous_index','slice_index','localization_valid'] %}<div><dt>{{ key }}</dt><dd>{{ r[key]|value }}</dd></div>{% endfor %}
+        </dl>
+        {% if r.localization_valid %}<p><a href="{{ url_for('case', pid=patient.id, ct=r.SeriesInstanceUID, observation=r.AnnotationID, **filters) }}">Locate this observation in the full CT →</a></p>{% endif %}
+        {% if r.block_file %}<p><a href="{{ url_for('nodule_block', pid=patient.id, observation_index=loop.index0) }}">Download nodule block NPY</a>{% if r.block_metadata_file %} · <a href="{{ url_for('nodule_block', pid=patient.id, observation_index=loop.index0, kind='metadata') }}">Download block metadata NPY (not deserialized)</a>{% endif %}</p>{% endif %}
+      </details>{% endfor %}{% endif %}
+      {% for filename in catalog.documents %}<p><a href="{{ url_for('source_document', file_index=loop.index0) }}">Download source: {{ filename }}</a></p>{% endfor %}
+      {% for warning in annotation_warnings %}<p class="notice compact">{{ warning }}</p>{% endfor %}
+      {% if patient.dicom_demographics %}<h3>DICOM demographics (distinct source values; clinical data retained)</h3>
+      <p>{% for d in patient.dicom_demographics %}Sex {{ d.sex|value }} · Age {{ d.age|value }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+      {% for table in patient.tables %}<details><summary>{{ table.title|replace(' (all nodule and follow-up source rows)', '') }} · All source fields</summary>
+        {% for row in table.rows %}<dl class="clinical raw-fields">{% for key, val in row.items() %}<div><dt>{{ key }}</dt><dd>{{ val|value }}</dd></div>{% endfor %}</dl>{% endfor %}
+      </details>{% endfor %}
+      {% if auxiliary %}<h3>Segmentation and other DICOM objects</h3>{% for s in auxiliary %}
+      <details><summary>{{ s.modality }} · {{ s.description or s.uid }} · {{ s.count }} files</summary>
+        <p>Series UID: {{ s.uid }} · Frames / file: {{ s.frames_per_file }}</p>
+        {% for roi in s.rois %}<p>ROI {{ roi.number }}: {{ roi.label }}</p>{% endfor %}
+        {% for segment in s.segments %}<p>Segment {{ segment.number }}: {{ segment.label }}</p>{% endfor %}
+        {% for filename in s.files %}<p>{{ filename }}
+          <a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=loop.index0) }}" target="_blank" rel="noreferrer">Full DICOM header ↗</a> ·
+          <a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=loop.index0, download=1) }}">Download original</a></p>{% endfor %}
+      </details>{% endfor %}{% endif %}
+      {% if xml_files %}<h3>Original XML (all versions)</h3>{% for filename in xml_files %}<p><a href="{{ url_for('xml_file', pid=patient.id, file_index=loop.index0) }}">{{ filename }}</a></p>{% endfor %}{% endif %}
+      {% if annotations %}<h3>Reader / ROI records · {{ annotations|length }} records (not distinct lesions)</h3>
+      {% for record in annotations %}<details><summary>{{ record.label or record.kind }} · {{ record.id }}{% if record.reader %} · Reader {{ record.reader }}{% endif %}</summary>
+        <p>Source: {{ record.source }} · Group: {{ record.group }}</p>
+        {% if record.characteristics %}<dl class="clinical">{% for key, val in record.characteristics.items() %}<div><dt>{{ key }}</dt><dd>{{ val|value }}</dd></div>{% endfor %}</dl>{% endif %}
+        {% if record.rois is defined %}<p>ROI slice records: {{ record.rois|length }}</p>{% else %}<p>Contours: {{ record.contours }}</p>{% endif %}
+        {% if record.rois %}<details><summary>All referenced slices SOP UID</summary>{% for roi in record.rois %}<p>{{ roi.sop_uid }} · {{ roi.point_count }} points · inclusion={{ roi.inclusion|value }}</p>{% endfor %}</details>{% endif %}
+      </details>{% endfor %}
+      {% endif %}
+    </section>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script defer src="{{ url_for('static', filename='case-tabs.js') }}"></script>{% if dataset == 'LUNA25' and patient.id == '106364' %}<script defer src="{{ url_for('static', filename='digital-caliper.js') }}"></script>{% endif %}{% if dataset == 'CSTL' %}<script defer src="{{ url_for('static', filename='cstl.js') }}"></script>{% endif %}{% endblock %}

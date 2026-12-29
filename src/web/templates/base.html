@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Digital Caliper for Lung Nodule Diagnosis Research Platform{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='viewer.js') }}"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{{ url_for('index', dataset='LUNA25' if 'LUNA25' in catalogs else dataset) }}">
+      <span class="brand-name">Digital Caliper for Lung Nodule Diagnosis Research Platform</span>
+    </a>
+    <div class="dataset-tabs" role="group" aria-label="Select dataset">
+      {% if 'LUNA25' in catalogs %}
+      <a class="button primary" href="{{ url_for('index', dataset='LUNA25') }}" aria-current="page">LUNA25</a>
+      {% else %}
+      <span class="button dataset-tab-disabled" aria-disabled="true">LUNA25 <small>(Disabled)</small></span>
+      {% endif %}
+      <span class="button dataset-tab-disabled" aria-disabled="true">Lung-PET-CT-Dx <small>(In development)</small></span>
+      <span class="button dataset-tab-disabled" aria-disabled="true">CSTL <small>(Disabled)</small></span>
+      {% for key, item in catalogs.items() if key not in ('LUNA25', 'lung_pet_ct_dx', 'CSTL') %}
+      <span class="button dataset-tab-disabled" aria-disabled="true">{{ item.name }} <small>(Disabled)</small></span>
+      {% endfor %}
+    </div>
+  </div>
+</header>
+<main>{% block content %}{% endblock %}</main>
+<footer>
+  <span>{{ catalog.name }} · For research only. Not for clinical diagnosis.</span>
+  <span>Index {{ catalog.built_at[:16].replace('T', ' ') }} UTC · Run --reindex after changing source data</span>
+</footer>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

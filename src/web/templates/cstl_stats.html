@@ -1,0 +1,34 @@
+<div class="page-heading"><div><span class="eyebrow">CSTL · ZENODO 12582356</span><h1>One dataset, four task views.</h1><p>Classification, 2D detection and 3D CT at 1.25 and 5 mm come from one source. Views, augmentations and adjacent slices are not independent cases.</p></div></div>
+{{ filter_form(filters, 'stats') }}
+<div class="metrics">
+{{ metric('Case ID', summary.total, 'Filename prefixes within this dataset') }}
+{{ metric('Complete CT volumes', summary.ct_series, summary.ct_slices|string + ' axial slices; MHD + RAW pairs') }}
+{{ metric('Classification images', summary.cstl.classification_images, 'Six folder labels, not patient counts') }}
+{{ metric('2D detection images', summary.cstl.detection_images, summary.cstl.base_images|string + ' original groups including augmentations') }}
+{{ metric('Lung masks', summary.cstl.masks, 'Archived, geometry only, no overlay') }}
+{{ metric('Multi-label cases', summary.cstl.multilabel_patients, 'Different image labels, no single inferred diagnosis') }}
+</div>
+<div class="notice">Each 3D CSV row provides center XYZ and diameter_mm. Adjacent rows may describe one lesion on different slices; no reliable distinct-nodule ID is available. Classification folders provide neither case-level pathology reports nor cross-image lesion IDs.</div>
+<div class="charts">
+{{ chart('Six-class image labels (not patients)', summary.cstl.classes, summary.cstl.classification_images) }}
+{{ chart('Original classification split (images)', summary.cstl.classification_splits, summary.cstl.classification_images) }}
+{{ chart('2D detection ImageSets split (images)', summary.cstl.detection_splits, summary.cstl.detection_images) }}
+{{ chart('2D augmentations (not additional cases)', summary.cstl.variants, summary.cstl.detection_images) }}
+{{ chart('3D CT by nominal spacing (see volume metadata for actual spacing)', summary.cstl.volumes, summary.ct_series) }}
+{{ chart('3D CSV rows (not distinct nodules)', summary.cstl.points, summary.cstl.points.values()|sum) }}
+</div>
+<section class="panel provenance">
+<h2>Directory structure, label sources and known issues</h2>
+<p><strong>classification\class_dataset</strong>: BMP images in classes 1–6 under train/validate. Class names follow the original READ_ME.txt. The six classes are retained rather than collapsed into a binary task.</p>
+<p><strong>detection_2d\1.25mm_2D_detection</strong>: JPEGImages contains BMP files; Annotations contains VOC XML; labels contains YOLO text; ImageSets\Main is the split used by the authors' training code. Images are 8-bit display images, not HU. VOC boxes are converted from 1-based coordinates; augmented images are not projected back onto CT.</p>
+<p><strong>detection_3d\1.25mm / 5mm</strong>: 0/1/2/3 are release-package IDs, not train/validation folds. MHD and RAW files retain their names and contents. The nominal 1.25 mm package includes other spacings, such as 0.625 mm; use MHD headers. The two resolutions are not assumed registered, synchronized or to represent distinct patients.</p>
+<p>Of {{ summary.cstl.points.values()|sum }} selected 3D annotation rows, {{ summary.cstl.localized }} are located in an exactly referenced local CT. Unmatched source IDs and coordinates remain in the case record; similar IDs are not substituted.</p>
+<p><strong>Split risk</strong>: In the current selection, {{ summary.cstl.classification_patient_overlap }} classification case IDs occur in both train and validation; augmented copies from {{ summary.cstl.leaking_families }} 2D image families cross train and validation. These original splits do not demonstrate generalization to distinct cases. Future training should split by case before augmentation.</p>
+<p><strong>Version discrepancies</strong>: The top-level split disagrees with ImageSets for {{ summary.cstl.legacy_split_disagreements }} images. The top-level manifest has {{ summary.cstl.legacy_duplicate_rows }} extra duplicate rows, not counted as new images. {{ summary.cstl.missing_2d }} entries from source manifests/VOC_CT.xlsx have no local BMP/XML. Source tables are unchanged, and missing/duplicate records are retained per case. YOLO and VOC disagree for {{ summary.cstl.label_format_disagreements }} images; the original VOC box is shown with a warning.</p>
+<p><strong>lung_mask.zip contains lung masks, not detailed tumor segmentations.</strong> The archived RAW data totals approximately {{ '%.2f'|format(summary.cstl.archived_mask_bytes / 1073741824) }} GiB. It remains compressed, avoiding additional disk usage. {{ summary.cstl.matched_mask_geometry }} masks match the full CT geometry; no registration is inferred for other masks. Mask pixels are not overlaid. Original MHD headers can be reviewed and archives downloaded.</p>
+<p>Archives are stored in <strong>archives</strong>. organization_manifest.json records original/new paths, filenames, byte counts and modification-time checks. Source archives and labels were not changed, images were not re-encoded, and no downloader was run.</p>
+<p><a href="{{ catalog.source }}" target="_blank" rel="noreferrer">Zenodo record ↗</a> · <a href="https://github.com/Heroandzhang/CSTL_DATASET" target="_blank" rel="noreferrer">Author processing code ↗</a>. Opening these links visits external websites.</p>
+{% for warning in catalog.warnings %}<p class="notice compact">{{ warning }}</p>{% endfor %}
+<p><a class="button" href="{{ url_for('export', **filters) }}">Export cases CSV</a> <a class="button" href="{{ url_for('cstl_export', **filters) }}">Export image, label and split manifest CSV</a> <a class="button" href="{{ url_for('nodule_export', **filters) }}">Export 3D annotation-row CSV</a></p>
+{% for filename in catalog.documents %}<p><a href="{{ url_for('source_document', file_index=loop.index0) }}">Source file / organization notes: {{ filename }}</a></p>{% endfor %}
+</section>

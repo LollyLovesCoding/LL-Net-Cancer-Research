@@ -1,0 +1,25 @@
+<div class="page-heading"><div><span class="eyebrow">CSTL · ZENODO 12582356</span><h1>Browse cases by task</h1><p>{{ catalog.note }}</p></div></div>
+<div class="metrics">
+{{ metric('Case ID', summary.total, 'All dates, spacings and tasks for an ID') }}
+{{ metric('3D CT', summary.ct_series, summary.ct_slices|string + ' axial slices') }}
+{{ metric('Cases with CT', summary.ct_patients, 'Slice spacings are not separate patients') }}
+{{ metric('Annotated cases', summary.annotated_patients, 'Rows are not distinct nodules') }}
+</div>
+{% for warning in catalog.warnings %}<p class="notice compact">{{ warning }}</p>{% endfor %}
+{{ filter_form(filters, 'index') }}
+<section class="panel">
+<div class="section-heading"><h2>Cases <small>{{ summary.total }} source IDs</small></h2><a href="{{ url_for('export', **filters) }}">Export cases CSV ↓</a></div>
+<div class="table-wrap"><table><thead><tr><th>Case ID</th><th>Image classes (not patient diagnoses)</th><th>3D CT</th><th>Classification / 2D images</th><th>3D annotation rows</th><th></th></tr></thead>
+<tbody>{% for p in patients %}<tr>
+<td><a class="patient-id" href="{{ url_for('case', pid=p.id, **filters) }}">{{ p.id }}</a><small> · Source ID {{ p.clinical.source_patient_id }}</small></td>
+<td>{{ p.diagnosis }}</td><td>{{ p.series|length }} volumes</td>
+<td>{{ p.clinical.classification_images }} / {{ p.clinical.detection_images }}(including augmentations)</td>
+<td>{{ p.cstl_points|length }} (not distinct nodules)</td>
+<td><a href="{{ url_for('case', pid=p.id, **filters) }}">View →</a></td></tr>
+{% else %}<tr><td colspan="6" class="empty">No cases match.</td></tr>{% endfor %}</tbody></table></div>
+<div class="pagination">
+{% if page > 1 %}<a class="button" href="{{ url_for('index', page=page-1, **filters) }}">← Previous</a>{% endif %}
+<span>Page {{ page }} / {{ pages }} · per page: 15 cases</span>
+{% if page < pages %}<a class="button" href="{{ url_for('index', page=page+1, **filters) }}">Next →</a>{% endif %}
+</div>
+</section>

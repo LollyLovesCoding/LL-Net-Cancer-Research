@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "macros.html" import filter_form, metric with context %}
+{% block content %}
+{% if dataset == 'CSTL' %}{% include "cstl_index.html" %}{% else %}
+<div class="metrics">
+{{ metric('Matching cases', summary.total, 'Current selection') }}
+{% if catalog.manifest %}
+{{ metric('Local images', summary.imaging_patients, 'Includes crops and segmentations') }}
+{{ metric('Records only', summary.total - summary.imaging_patients, 'Source fields available') }}
+{{ metric('Annotated cases', summary.annotated_patients, summary.annotation_files|string + ' annotations or mask files') }}
+{% else %}
+{{ metric('CT available', summary.ct_patients, summary.ct_series|string + ' CT series') }}
+{{ metric('PET available', summary.pet_patients, summary.pet_series|string + ' PET series') }}
+{% if dataset == 'LungCT-Diagnosis' %}{{ metric('Representative slices', summary.representative_patients, 'Located by SOP UID, not boxes or masks') }}
+{% elif dataset == 'LUNA25' %}{{ metric('With observations', summary.annotated_patients, summary.annotation_files|string + ' CSV observations including follow-ups') }}
+{% elif dataset == 'LNDb' %}{{ metric('With reader labels', summary.annotated_patients, summary.annotation_files|string + ' rows; test points are unlabeled') }}
+{% else %}{{ metric('Annotated cases', summary.annotated_patients, 'XML / RTSTRUCT / SEG, not a lesion count') }}{% endif %}
+{% endif %}
+</div>
+{% if catalog.warnings %}<div class="notice compact"><strong>Data quality: </strong>IDs are combined by exact match only.{% for warning in catalog.warnings %} {{ warning }}{% endfor %}</div>{% endif %}
+{{ filter_form(filters, 'index') }}
+<section class="panel case-list">
+  <div class="section-heading"><h2>Cases <small>{{ summary.total }} {{ 'records' if catalog.manifest else ('CT records' if dataset == 'LNDb' else 'patients') }}</small></h2><span>Select a case to view images and details</span></div>
+  <div class="table-wrap"><table>
+    {% if catalog.manifest %}
+    <thead><tr><th>Case ID</th><th>Histology</th><th>Available images</th><th>Series / volumes</th><th>Annotations</th><th>Source tables</th><th></th></tr></thead>
+    <tbody>{% for p in patients %}
+      <tr><td><a class="patient-id" href="{{ url_for('case', pid=p.id, **filters) }}">{{ p.id }}</a></td>
+      <td>{{ p.diagnosis }}</td><td>{% for m in p.series|map(attribute='modality')|unique %}<span class="tag">{{ 'CT crop' if dataset == 'DeepLesion' else m }}</span> {% else %}Records only{% endfor %}</td>
+      <td>{{ p.series|length }}</td><td>{{ p.annotation_files }}</td><td>{{ p.tables|length }}</td>
+      <td><a href="{{ url_for('case', pid=p.id, **filters) }}">View →</a></td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No matching cases. Try different filters.</td></tr>{% endfor %}</tbody>
+    {% else %}
+    <thead><tr><th>Case ID</th><th>{{ 'Nodule labels (not diagnoses)' if dataset == 'LUNA25' else 'Diagnosis / histology' }}</th><th>{{ 'Split / local CT' if dataset == 'LNDb' else ('Sex / Baseline age' if dataset == 'LUNA25' else 'Sex / Age') }}</th><th>{{ 'Merged nodules / non-nodules' if dataset == 'LNDb' else ('Distinct nodules' if dataset == 'LUNA25' else ('Stage group (source)' if dataset == 'LungCT-Diagnosis' else 'TNM source stage')) }}</th><th>Available images</th><th>{{ 'Reader labels / test candidates' if dataset == 'LNDb' else ('Nodule observations' if dataset == 'LUNA25' else ('Representative slices' if dataset == 'LungCT-Diagnosis' else 'Annotation files')) }}</th><th></th></tr></thead>
+    <tbody>{% for p in patients %}{% set c = p.clinical or {} %}{% set ct = p.series|selectattr('modality', 'equalto', 'CT')|list %}{% set pet = p.series|selectattr('modality', 'equalto', 'PT')|list %}
+    <tr>
+      <td><a class="patient-id" href="{{ url_for('case', pid=p.id, **filters) }}">{{ p.id }}</a>{% if not p.clinical %}<small> · No clinical record</small>{% endif %}{% if not p.series %}<small> · No images</small>{% endif %}</td>
+      <td><span class="diagnosis-dot code-{{ p.id[0] }}"></span>{{ p.diagnosis }}</td>
+      <td>{% if dataset == 'LNDb' %}{{ c.split }} / {{ 'Available' if ct else 'No local CT' }}{% else %}{{ {'M':'Male', 'F':'Female', 'O':'O (source value)'}.get(c.get('sex'), 'Not provided') }} / {{ c.get('age')|value }}{% endif %}</td>
+      <td>{% if dataset == 'LNDb' %}{{ c.nodule_total|value }} / {{ c.non_nodule_findings|value }}{% elif dataset == 'LUNA25' %}{{ c.nodule_total }} (benign {{ c.benign_nodules }} / malignant {{ c.malignant_nodules }}){% elif dataset == 'LungCT-Diagnosis' %}{{ c.get('overall_stage')|value }}{% else %}T{{ c.get('t_stage')|value }} · N{{ c.get('n_stage')|value }} · M{{ c.get('m_stage')|value }}{% endif %}</td>
+      <td>{% for modality in p.series|map(attribute='modality')|unique %}<span class="tag">{{ modality }}</span> {% endfor %}{% if not pet %}<span class="muted">No PET</span>{% endif %}</td>
+      <td>{% if dataset == 'LNDb' %}{{ c.reader_annotations }} / {{ c.test_candidate_count }}{% else %}{{ p.representative_slices|length if dataset == 'LungCT-Diagnosis' else p.annotation_files }}{% endif %}</td>
+      <td><a href="{{ url_for('case', pid=p.id, **filters) }}">View →</a></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="empty">No matching cases. Try different filters.</td></tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+  <div class="pagination">
+    {% if page > 1 %}<a class="button" href="{{ url_for('index', page=page-1, **filters) }}">← Previous</a>{% endif %}
+    <span>Page {{ page }} / {{ pages }} · per page: 15 cases</span>
+    {% if page < pages %}<a class="button" href="{{ url_for('index', page=page+1, **filters) }}">Next →</a>{% endif %}
+    <form method="get" class="inline-form">{% for key, val in filters.items() %}<input type="hidden" name="{{ key }}" value="{{ val }}">{% endfor %}<input aria-label="Page number" type="number" name="page" min="1" max="{{ pages }}" value="{{ page }}"><button type="submit">Go</button></form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

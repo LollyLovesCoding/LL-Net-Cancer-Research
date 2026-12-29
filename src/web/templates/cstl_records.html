@@ -1,0 +1,34 @@
+<h3>CSTL Image tasks</h3>
+<div class="viewers">
+{% for kind, title in [('classification','Six-class pathology images'),('detection_2d','2D detection / VOC boxes')] %}
+{% set assets = patient.cstl_assets|selectattr('kind','equalto',kind)|list %}
+<section class="panel cstl-gallery" data-kind="{{ kind }}">
+<h3>{{ title }} · {{ assets|length }} slices</h3>
+{% if assets %}
+{% if kind == 'detection_2d' %}<label>Augmentation<select class="cstl-variant"><option value="original">Original only</option><option value="all">All versions (including augmentations)</option></select></label>{% endif %}
+<label>Image / source label<select class="cstl-select" aria-label="{{ title }}">
+{% for asset in assets %}<option value="{{ asset.index }}" data-variant="{{ asset.variant }}"
+data-image="{{ url_for('cstl_image', pid=patient.id, asset_index=asset.index) }}"
+data-bmp="{{ url_for('cstl_asset_file', pid=patient.id, asset_index=asset.index, kind='bmp') }}"
+data-xml="{{ url_for('cstl_asset_file', pid=patient.id, asset_index=asset.index, kind='xml') if asset.xml else '' }}"
+data-yolo="{{ url_for('cstl_asset_file', pid=patient.id, asset_index=asset.index, kind='yolo') if asset.yolo else '' }}">{{ asset.name }} · {{ asset.split }} · {{ (asset.class_code ~ ' ' ~ cstl_classes[asset.class_code]) if kind == 'classification' else cstl_variants[asset.variant] }}</option>{% endfor %}
+</select></label>
+<div class="image-stage"><img class="cstl-image" alt="{{ patient.id }} {{ title }} original image" hidden><span class="cstl-placeholder">Loading image…</span></div>
+<p class="cstl-error viewer-error" role="alert" hidden></p>
+<div class="annotation-controls"><button class="cstl-prev" type="button">Previous slice</button><button class="cstl-next" type="button">Next slice</button>{% if kind == 'detection_2d' %}<label><input class="cstl-boxes" type="checkbox" checked>Show original VOC boxes</label>{% endif %}</div>
+<p class="cstl-info fineprint"></p>
+<p><a class="cstl-bmp">Download BMP</a> · <a class="cstl-xml" hidden>Download VOC XML</a> <a class="cstl-yolo" hidden>Download YOLO labels</a></p>
+{% endif %}
+</section>
+{% endfor %}
+</div>
+<details><summary>3D center coordinates · {{ patient.cstl_points|length }} rows (not distinct nodules)</summary>
+{% for point in patient.cstl_points %}<details><summary>{{ point.scan }} · {{ point.nominal_spacing }} · CSV row {{ point.source_line }}</summary><dl class="clinical raw-fields">
+{% for key in ['source_file','source_line','physical_point','diameter_mm','continuous_index','slice_index','localization_valid'] %}<div><dt>{{ key }}</dt><dd>{{ point[key]|value }}</dd></div>{% endfor %}</dl>
+{% if point.localization_valid %}<p><a href="{{ url_for('case', pid=patient.id, ct=point.series_uid, observation=point.group, **filters) }}">Locate these center coordinates →</a></p>{% endif %}</details>{% endfor %}
+</details>
+<details><summary>Lung-mask archive / geometry review · {{ patient.cstl_masks|length }} groups (not tumor segmentation)</summary>
+{% for mask in patient.cstl_masks %}<p>{{ mask.scan }} · {{ 'Full geometry matches CT' if mask.geometry_matches_ct else 'Geometry does not match CT' }} · <a href="{{ url_for('cstl_mask_header', pid=patient.id, mask_index=loop.index0) }}">Review original MHD header</a></p>{% endfor %}
+</details>
+{% if patient.cstl_missing_2d %}<details><summary>Source manifest/workbook entries without a local image · {{ patient.cstl_missing_2d|length }}</summary>{% for record in patient.cstl_missing_2d %}<p>{{ record.stem }} · {{ record.sources|join(' / ') }}</p>{% endfor %}</details>{% endif %}
+{% if patient.cstl_split_duplicates %}<details><summary>Duplicate entries in the top-level split source table</summary>{% for record in patient.cstl_split_duplicates %}<p>{{ record.source }} · {{ record.stem }} · Appears in source table {{ record.count }} times</p>{% endfor %}</details>{% endif %}

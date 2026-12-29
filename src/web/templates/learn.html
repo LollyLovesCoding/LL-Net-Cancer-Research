@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Lung Nodules, Diagnosis and Research Data · Learn{% endblock %}
+{% block extra_scripts %}<script defer src="{{ url_for('static', filename='learn.js') }}"></script>{% endblock %}
+{% block content %}
+<article class="learn-page panel">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">RESEARCH GUIDE</span>
+      <h1>Understanding lung imaging, diagnosis and datasets</h1>
+      <p>A concise introduction to common clinical terms and the limits of imaging labels.</p>
+    </div>
+    <button class="button learn-print" type="button">Print / Save as PDF</button>
+  </header>
+  <div class="notice" role="note">
+    <strong>Scope:</strong> This page is for general education and research-data interpretation. It is not a clinical guideline and does not provide personal diagnosis or treatment advice. Illustrations and dataset labels do not replace review by qualified medical professionals.
+  </div>
+  <nav class="panel" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#findings">Findings and diagnoses are different</a></li>
+      <li><a href="#imaging">CT, PET and image display</a></li>
+      <li><a href="#diagnosis">Histology, pathology and staging</a></li>
+      <li><a href="#labels">How to interpret dataset labels</a></li>
+      <li><a href="#geometry">Annotations and image geometry</a></li>
+      <li><a href="#research">Study design and model metrics</a></li>
+    </ol>
+  </nav>
+
+  <section id="findings">
+    <h2>1. Findings and diagnoses are different</h2>
+    <p>A pulmonary nodule is a localized imaging finding, not a diagnosis. Nodules can be associated with infection, inflammation, scarring, benign growths or cancer. Size, density, margins and change over time can inform risk assessment, but no single visual feature establishes a specific histology or stage.</p>
+    <p>Terms such as ground-glass, part-solid, solid, spiculated and cavitary describe appearance. They are not interchangeable with pathology terms. A nodule is also not the same as a larger mass, and the commonly used size boundaries are descriptive conventions rather than a benign-versus-malignant cutoff.</p>
+    <p>Screening, diagnostic evaluation and follow-up answer different questions. A prior scan, symptoms, risk factors and the clinical context all matter. Do not use this page to choose an examination interval or interpret an individual scan.</p>
+  </section>
+
+  <section id="imaging">
+    <h2>2. CT, PET and image display</h2>
+    <h3>CT values and window settings</h3>
+    <p>Computed tomography (CT) records X-ray attenuation in cross-sectional images. CT values are often expressed in Hounsfield units (HU); water is approximately 0 HU and air approximately −1000 HU. DICOM pixels may require the stored rescale slope and intercept before they represent HU. A displayed grayscale value is not itself a tissue diagnosis.</p>
+    <p>Window center and width control how a range of values is mapped to display intensity. Lung, soft-tissue and bone windows emphasize different structures. Changing a window changes the display, not the underlying scan. Pixel spacing, slice thickness and slice spacing describe different aspects of image geometry and should not be conflated.</p>
+    <h3>PET signal is not a diagnosis</h3>
+    <p>Positron emission tomography (PET) shows the distribution of a tracer such as fluorodeoxyglucose (FDG). Some cancers show increased uptake, but inflammation and normal tissues can also take up tracer. Small lesions and technical factors can affect visibility. A bright focus does not prove cancer, and low uptake does not rule it out.</p>
+    <p>Activity concentration units such as Bq/mL are not standardized uptake value (SUV). SUV calculations require relevant acquisition and patient information. This workbench displays available image values and does not calculate SUV. CT and PET panels are browsed independently; matching slice numbers do not establish alignment or fusion.</p>
+  </section>
+
+  <section id="diagnosis">
+    <h2>3. Histology, pathology and staging</h2>
+    <p>Lung cancer includes distinct diseases. Adenocarcinoma and squamous cell carcinoma are non-small cell lung cancer subtypes; small cell carcinoma has different biological and treatment characteristics. Large cell carcinoma is a pathology category whose use has changed with diagnostic standards. Imaging alone cannot reliably determine these types.</p>
+    <p>Pathology examines cells or tissue, often obtained by biopsy or surgery. A clinical diagnosis may also draw on imaging, history and follow-up. These sources of evidence are not equivalent, and dataset fields should be interpreted according to their documented provenance.</p>
+    <p>TNM staging describes primary tumor extent (T), regional lymph nodes (N) and distant metastasis (M), using a defined edition and clinical context. Stage groups summarize disease extent. Grade describes tumor characteristics under a pathology system. Stage and grade are related to different questions; neither can be inferred from a single CT measurement.</p>
+    <p>Survival time and event fields also need their original definitions, units and time origin. Missing definitions should not be filled in by assumption, and historical codes should not be silently converted to current clinical interpretations.</p>
+  </section>
+
+  <section id="labels">
+    <h2>4. How to interpret dataset labels</h2>
+    <p>A dataset label is only meaningful with its unit of analysis and source. A patient-level pathology label, nodule-level label, reader score, image-folder class and model prediction are not interchangeable. A missing diagnosis is not evidence of benign disease, and a missing annotation does not prove that no lesion exists.</p>
+    <ul>
+      <li><strong>Lung-PET-CT-Dx:</strong> Histology codes are associated with case identifiers. The dataset's TNM fields do not by themselves establish staging time or clinical-versus-pathological basis.</li>
+      <li><strong>NSCLC-Radiomics:</strong> Clinical values and survival fields are retained as recorded. Reader annotations, RTSTRUCT contours and DICOM SEG objects may include normal structures as well as tumor-related information.</li>
+      <li><strong>LIDC-IDRI:</strong> Malignancy scores are reader assessments, not pathology diagnoses. Multiple readers and XML versions should not be counted as independent nodules without reliable matching.</li>
+      <li><strong>LUNA25:</strong> Benign/malignant labels apply to nodules, not to every diagnosis for a patient. Repeated observations of one nodule are not distinct nodules.</li>
+      <li><strong>LNDb:</strong> Reader findings, merged findings, test candidates and characteristics have different definitions. Unlabeled test coordinates are not ground truth.</li>
+      <li><strong>CSTL:</strong> Image classes belong to images, while 3D CSV rows may refer to adjacent slices of one lesion. Views and augmentations do not represent additional patients.</li>
+    </ul>
+    <p>For each field, check the source table, codebook, cohort description and any case-level caveats. Preserve raw values when definitions are uncertain.</p>
+  </section>
+
+  <section id="geometry">
+    <h2>5. Annotations and image geometry</h2>
+    <p>DICOM series and annotations should be matched using reliable identifiers and geometry. This workbench uses exact SOP Instance UID references where available. It does not guess an association from file order or a nearby slice when the reference is missing.</p>
+    <p>Physical coordinates depend on image origin, orientation and spacing. A point or contour can be projected only when its geometry is compatible with the referenced image. A mask may cover multiple slices even when navigation targets a single center slice. A displayed outline is not necessarily a tumor segmentation.</p>
+    <p>Different readers and source versions are retained separately. Lack of a geometric match means the annotation is not overlaid; it does not imply that the source annotation is invalid or that the patient has no lesion.</p>
+  </section>
+
+  <section id="research">
+    <h2>6. Study design and model metrics</h2>
+    <p>Before training a model, specify the prediction target, prediction time, unit of analysis, positive class, reference standard and data available at prediction time. A model separating adenocarcinoma from squamous cell carcinoma is a histology-subtype classifier, not a cancer-detection or benign-versus-malignant model.</p>
+    <p>Keep all observations from one patient together when splitting data. Repeated scans, nodules, readers or augmented images can otherwise leak across training and test sets. Use an independent validation cohort when possible, document missing-data handling and report limitations.</p>
+    <p>Accuracy depends on the class balance and decision threshold. Area under the ROC curve (AUC) measures ranking across thresholds; it does not demonstrate calibration, clinical benefit or reliable performance in a new population. Report confidence intervals and per-class results, and compare models on the same evaluation data.</p>
+    <p>These safeguards help prevent claims that exceed what the dataset can support. The workbench is read-only and preserves source records; its visualizations are for review, not clinical decision-making.</p>
+  </section>
+  <p class="learn-return"><a class="button primary" href="{{ url_for('index') }}">Return to the case browser</a></p>
+</article>
+{% endblock %}

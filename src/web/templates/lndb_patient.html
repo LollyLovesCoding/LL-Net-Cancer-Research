@@ -1,0 +1,11 @@
+<h3>LNDb CT Case details</h3>
+<dl class="clinical">
+  <div><dt>CT / Report ID</dt><dd>{{ patient.id }}</dd></div>
+  <div><dt>Official split</dt><dd>{{ clinical.split }}</dd></div>
+  <div><dt>Complete local CT</dt><dd>{{ 'Available MHD + RAW' if patient.series else 'Not found' }}</dd></div>
+  <div><dt>Merged nodules</dt><dd>{{ clinical.nodule_total|value }}</dd></div>
+  <div><dt>Merged non-nodules</dt><dd>{{ clinical.non_nodule_findings|value }}</dd></div>
+  <div><dt>Reader observations</dt><dd>{{ clinical.reader_annotations }}</dd></div>
+  <div><dt>Test candidates(Unlabeled)</dt><dd>{{ clinical.test_candidate_count }}</dd></div>
+  <div><dt>Reader mask sets</dt><dd>{{ patient.lndb_masks|length }}</dd></div>
+</dl>

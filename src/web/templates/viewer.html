@@ -1,0 +1,45 @@
+{% set title = {'CT':'CT · Lesion crop' if dataset == 'DeepLesion' else 'CT · Computed tomography','PT':'PET · Positron emission tomography','DX':'DX · Digital radiography','CR':'CR · Computed radiography','MR':'MR · Magnetic resonance','SEG':'SEG · Segmentation frames','NM':'NM · Nuclear medicine','OT':'OT · Other imaging'}[modality] %}
+<section class="panel viewer" data-dataset="{{ dataset }}" data-pid="{{ patient.id }}" data-modality="{{ modality }}" data-selected="{{ chosen[modality] }}">
+  <div class="viewer-title"><h2>{{ title }}</h2><span class="tag {{ 'pet' if modality == 'PT' }}">{{ modality }}</span></div>
+  {% if groups[modality] %}
+  <label class="series-label">Series<select class="series-select" aria-label="{{ title }} series">
+    {% for s in groups[modality] %}<option value="{{ s.uid }}" data-units="{{ s.units }}" data-color="{{ '1' if s.is_color else '0' }}" {{ 'selected' if s.uid == chosen[modality] }}>#{{ s.number }} · {{ 'RGB capture · ' if s.is_color else '' }}{{ s.description or 'Unnamed series' }}{% if s.format not in ['nifti','seg'] %} · {{ s.count }} slices{% endif %}</option>{% endfor %}
+  </select></label>
+  <div class="image-stage"><img class="dicom-image" alt="{{ patient.id }} {{ title }} slice" hidden><span class="image-placeholder">Loading series…</span><span class="image-type">{{ modality }}</span></div>
+  <div class="viewer-error" role="alert" hidden></div>
+  <div class="slice-controls"><button class="slice-prev" aria-label="Previous slice" disabled>‹</button><input class="slice-range" type="range" min="0" max="0" value="0" aria-label="{{ title }} Slice position" disabled><button class="slice-next" aria-label="Next slice" disabled>›</button><input class="slice-number" type="number" min="1" max="1" value="1" aria-label="{{ title }} Slice number" disabled><span class="slice-count">/ —</span></div>
+  <div class="window-controls">
+    <label>Display preset<select class="window-preset">
+    {% if modality == 'CT' %}<option value="-700,1400">Lung</option><option value="40,350" {{ 'selected' if dataset in ['KiTS23','TotalSegmentator','DeepLesion'] }}>Soft tissue</option><option value="400,1800">Bone</option>{% elif modality == 'SEG' %}<option value="auto">Segmentation mask</option>{% else %}<option value="auto">Auto {{ 'heatmap' if modality == 'PT' else 'grayscale' }} · per slice P1–P99.5</option>{% endif %}
+    <option value="custom">Custom window</option></select></label>
+    <label>Center<input class="window-center" type="number" step="any" value="{{ -700 if modality == 'CT' else 0 }}" disabled></label>
+    <label>Width<input class="window-width" type="number" min="1" step="any" value="{{ 1400 if modality == 'CT' else 1 }}" disabled></label>
+    <button class="apply-window" type="button">Apply</button>
+  </div>
+  <details class="annotation-details">
+    <summary>Annotation and slice details</summary>
+    <div class="annotation-detail-content">
+      <div class="annotation-controls"><label><input class="show-boxes" type="checkbox" checked> Boxes / contours / points</label><button class="annotation-prev" disabled>Previous annotation</button><button class="annotation-next" disabled>Next annotation</button><span class="annotation-count">Matching…</span></div>
+      {% if dataset == 'LungCT-Diagnosis' %}<button class="representative-slice" type="button" hidden disabled>Go to representative slice</button><p class="representative-status fineprint" role="status"></p>{% endif %}
+      <label>{{ 'Reader FindingID / test candidate' if dataset == 'LNDb' else ('Observation (AnnotationID / date / label)' if dataset == 'LUNA25' else 'Annotation group (XML / reader / ROI)') }}<select class="annotation-group"><option value="">All groups</option></select></label>
+      <div class="annotation-warning notice compact" role="status" hidden></div>
+      <p class="slice-info fineprint">Loading slice details…</p>
+      <p class="ordering fineprint"></p>
+    </div>
+  </details>
+  <details class="series-details"><summary>Series metadata</summary>
+    {% for s in groups[modality] %}<dl class="series-metadata" data-uid="{{ s.uid }}" {% if s.uid != chosen[modality] %}hidden{% endif %}>
+      {% if catalog.manifest %}
+      <dt>Series / volume</dt><dd>{{ s.uid }}</dd>
+      <dt>Source</dt><dd>{{ s.member or s.file or s.folder or 'CT crop cache' }}</dd>
+      <dt>Metadata</dt><dd><a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=0) }}" target="_blank" rel="noreferrer">View metadata ↗</a></dd>
+      {% else %}
+      <dt>{{ 'CT volume ID (not a DICOM UID)' if dataset in ['LNDb', 'CSTL'] else 'Series UID' }}</dt><dd>{{ s.uid }}</dd>{% if dataset not in ['LUNA25', 'LNDb', 'CSTL'] %}<dt>Study UID</dt><dd>{{ s.study_uid }}</dd>{% endif %}
+      <dt>Image matrix</dt><dd>{{ s.rows }} × {{ s.columns }}</dd><dt>Pixel spacing mm</dt><dd>{{ s.pixel_spacing }}</dd>
+      <dt>{{ 'z voxel spacing in mm (not slice thickness)' if dataset in ['LUNA25', 'LNDb', 'CSTL'] else 'Thickness mm' }}</dt><dd>{{ s.slice_spacing if dataset in ['LUNA25', 'LNDb', 'CSTL'] else s.thickness|value }}</dd><dt>Original units</dt><dd>{{ 'HU(MetaImage original)' if dataset in ['LUNA25', 'LNDb', 'CSTL'] else ('RGB capture (not HU)' if s.is_color else ('HU (rescaled)' if modality == 'CT' else s.units|value)) }}</dd>
+      <dt>{{ 'MetaImage volume geometry' if dataset in ['LUNA25', 'LNDb', 'CSTL'] else 'DICOM header' }}</dt><dd><a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=0) }}" target="_blank" rel="noreferrer">{{ 'Size / origin / spacing / direction (no pixels)' if dataset in ['LUNA25', 'LNDb', 'CSTL'] else 'First file header (no pixels)' }} ↗</a>{% if dataset == 'LUNA25' %} · <a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=0, download=1) }}">Download full MHA</a>{% endif %}{% if dataset in ['LNDb', 'CSTL'] %} · <a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=0, download=1) }}">Download MHD</a> · <a href="{{ url_for('series_file', pid=patient.id, uid=s.uid, file_index=1, download=1) }}">Download RAW</a>{% endif %}</dd>
+      {% endif %}
+    </dl>{% endfor %}
+  </details>
+  {% else %}<div class="empty-modality"><span>{{ 'CT' if modality == 'CT' else 'PET' }}</span><h3>No local {{ 'CT' if modality == 'CT' else 'PET' }} images</h3></div>{% endif %}
+</section>
